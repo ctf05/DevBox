@@ -27,6 +27,20 @@
 #                                process running many worker threads aborts with
 #                                "JavaScript heap out of memory" at the default
 #                                long before memory runs out
+#   vm.watermark_boost_factor = 0   no temporary raising of the free-memory
+#                                   watermarks after a fragmented allocation
+#                                   (default 15000 = up to 150% of the high
+#                                   watermark); the boost makes the kernel
+#                                   reclaim, and with min_ttl_ms kill, while
+#                                   gigabytes are still free
+#   fs.inotify.max_user_instances = 512   inotify instances one user may hold
+#                                (default 128); Chrome and mutagen-agent in
+#                                the devbox hold most of 128, so dev-server file
+#                                watchers fail with "EMFILE: too many open
+#                                files". Host-wide: the container shares the
+#                                host user namespace, and docker --sysctl
+#                                refuses fs.inotify.* as not namespaced.
+#                                max_user_watches is left at its default.
 #
 # None of these cap memory: every process can still use all of RAM. The
 # devbox container decides WHICH process the OOM killer picks (its own tool
@@ -52,6 +66,8 @@ set_knob /sys/kernel/mm/lru_gen/min_ttl_ms 1000
 set_knob /proc/sys/vm/min_free_kbytes 524288
 set_knob /proc/sys/vm/watermark_scale_factor 100
 set_knob /proc/sys/vm/max_map_count 1048576
+set_knob /proc/sys/vm/watermark_boost_factor 0
+set_knob /proc/sys/fs/inotify/max_user_instances 512
 GUARD
 
 # Hook it into /boot/config/go, once, directly after the shebang so an `exit`
@@ -70,8 +86,8 @@ fi
 # Apply now, so no reboot is needed.
 bash /boot/config/devbox-memory-guard.sh
 
-# Show the result. Expect: 0x0007, 1000, 524288, 100, 1048576.
+# Show the result. Expect: 0x0007, 1000, 524288, 100, 1048576, 0, 512.
 echo "--- live values ---"
-cat /sys/kernel/mm/lru_gen/enabled /sys/kernel/mm/lru_gen/min_ttl_ms /proc/sys/vm/min_free_kbytes /proc/sys/vm/watermark_scale_factor /proc/sys/vm/max_map_count
+cat /sys/kernel/mm/lru_gen/enabled /sys/kernel/mm/lru_gen/min_ttl_ms /proc/sys/vm/min_free_kbytes /proc/sys/vm/watermark_scale_factor /proc/sys/vm/max_map_count /proc/sys/vm/watermark_boost_factor /proc/sys/fs/inotify/max_user_instances
 echo "--- /boot/config/go ---"
 cat /boot/config/go
