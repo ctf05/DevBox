@@ -156,17 +156,27 @@ cmd_session() {
   fi
 
   # --unlock opens (or creates) the login keyring with the password on stdin;
-  # --start then registers the Secret Service on this session bus.
+  # --start then registers the Secret Service on this session bus. The export in
+  # between is how --start finds that daemon: without it, it can start a second,
+  # locked one.
   eval "$(gnome-keyring-daemon --unlock --components=secrets < "$pwfile")"
+  export GNOME_KEYRING_CONTROL
   eval "$(gnome-keyring-daemon --start --components=secrets)"
   export GNOME_KEYRING_CONTROL
 
-  if ! keyring_unlocked; then
-    # Wrong password (the file was replaced by hand, or a restore paired the
-    # wrong two files). Move the keyring aside and let the respawn loop start
-    # over with a fresh one, rather than run Orca with its session unsealable.
+  local state=0
+  wait_for_keyring || state=$?
+  if [ "$state" = 2 ]; then
+    # Still locked: wrong password (the file was replaced by hand, or a restore
+    # paired the wrong two files). Move the keyring aside and let the respawn
+    # loop start over with a fresh one, rather than run Orca with its session
+    # unsealable.
     mv "$keyring" "$keyring.unopenable-$(date +%s)"
     die "login keyring would not unlock with $pwfile; set it aside, so sign in to Orca again"
+  elif [ "$state" != 0 ]; then
+    # No answer says nothing about the password, so keep the keyring and let
+    # the respawn loop try again.
+    die "could not check the login keyring, leaving it in place: $KEYRING_REPLY"
   fi
 
   scrub_orca_env
@@ -192,13 +202,21 @@ cmd_session() {
   exec "$APP_BIN" $APP_FLAGS
 }
 
-keyring_unlocked() {
-  local out
-  out="$(gdbus call --session --dest org.freedesktop.secrets \
-          --object-path /org/freedesktop/secrets/collection/login \
-          --method org.freedesktop.DBus.Properties.Get \
-          org.freedesktop.Secret.Collection Locked 2>/dev/null)" || return 1
-  [ "$out" = "(<false>,)" ]
+# Gives the keyring daemon a few seconds to answer. Returns 0 once the login
+# keyring is unlocked, 2 if it still says it is locked, and 1 if it could not be
+# asked; KEYRING_REPLY then holds gdbus's last output.
+wait_for_keyring() {
+  local _
+  for _ in $(seq 1 20); do
+    KEYRING_REPLY="$(gdbus call --session --timeout 2 --dest org.freedesktop.secrets \
+      --object-path /org/freedesktop/secrets/collection/login \
+      --method org.freedesktop.DBus.Properties.Get \
+      org.freedesktop.Secret.Collection Locked 2>&1)" || true
+    [ "$KEYRING_REPLY" != "(<false>,)" ] || return 0
+    sleep 0.5
+  done
+  [ "$KEYRING_REPLY" != "(<true>,)" ] || return 2
+  return 1
 }
 
 orca_version() {

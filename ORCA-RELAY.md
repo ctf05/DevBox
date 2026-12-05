@@ -201,6 +201,9 @@ browser (~350 MB) only exists during a sign-in.
   and starts fresh; sign in once more. Keep `keyrings/` and
   `devbox-orca/keyring-password` together if you ever back up or restore
   `/home/dev`.
+- **`could not check the login keyring` in the log.** The keyring daemon didn't
+  answer. The keyring is left in place and Orca is retried; the log line ends
+  with the error.
 - **VNC shows a black screen.** Orca is restarting; check `/var/log/orca.log`.
   The entrypoint restarts it within 10 seconds.
 - **Orca window doesn't fill the VNC view.** Disconnect and run
