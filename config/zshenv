@@ -44,6 +44,12 @@ export YAZI_CONFIG_HOME=/etc/yazi
 # and HOME-independent for all zsh sessions and the node/pnpm processes they spawn.
 export PLAYWRIGHT_BROWSERS_PATH=/ms-playwright
 
+# Antigravity CLI (agy): keep the Google login in a file under ~/.gemini, not
+# the system keyring, which SSH sessions can't reach. Updates come with
+# each image build, not from agy itself.
+export AGY_CLI_FORCE_FILE_TOKEN_STORAGE=1
+export AGY_CLI_DISABLE_AUTO_UPDATE=true
+
 # Local bins for tools installed under the dev user (npm globals, pipx, etc.)
 typeset -U path
 path=("$HOME/.local/bin" $path)
@@ -52,10 +58,11 @@ export PATH
 # Commands an agent runs are the first thing to go under memory pressure.
 # Claude Code runs each one as `zsh -c …` with CLAUDECODE set, so this marks
 # the test run, linter or build — and every browser or worker it spawns, which
-# inherit it — and never the claude process that started it. Raising your own
-# oom_score_adj needs no privilege. The tiers are laid out at the top of
-# entrypoint.sh.
-if [[ -n ${CLAUDECODE:-} ]]; then
+# inherit it — and never the claude process that started it. Codex sets
+# CODEX_THREAD_ID and Antigravity CLI ANTIGRAVITY_AGENT the same way. Raising
+# your own oom_score_adj needs no privilege. The tiers are laid out at the top
+# of entrypoint.sh.
+if [[ -n ${CLAUDECODE:-}${CODEX_THREAD_ID:-}${ANTIGRAVITY_AGENT:-} ]]; then
   { print 1000 >| /proc/self/oom_score_adj } 2>/dev/null
 fi
 

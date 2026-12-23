@@ -8,8 +8,8 @@ set -euo pipefail
 # oom_score_adj:
 #
 #   +1000  commands agents run (tests, linters, builds, browsers) — set in
-#          /etc/zsh/zshenv for any shell carrying CLAUDECODE
-#    +300  everything else in this box: Claude sessions, tmux, shells, Mutagen,
+#          /etc/zsh/zshenv for any shell started by Claude Code, Codex or agy
+#    +300  everything else in this box: agent sessions, tmux, shells, Mutagen,
 #          dockerd and the daemons below. Set here and inherited; sshd saves
 #          this value at startup and restores it in every session it forks.
 #       0  the host — Unraid itself, VMs, other containers (and containers run

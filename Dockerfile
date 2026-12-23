@@ -33,12 +33,12 @@ RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
       openjdk-21-jdk-headless \
     && locale-gen en_US.UTF-8
 
-# ── NodeSource + pnpm + Claude Code ────────────────────────────────
+# ── NodeSource + pnpm ──────────────────────────────────────────────
 RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
     --mount=type=cache,target=/var/lib/apt,sharing=locked \
     curl -fsSL https://deb.nodesource.com/setup_${NODE_VERSION}.x | bash - \
     && apt-get install -y nodejs \
-    && npm install -g pnpm @anthropic-ai/claude-code
+    && npm install -g pnpm
 
 # ── claude-swap — multi-account rotation for Claude Code ───────────
 # Installs the `cswap` CLI system-wide (pipx venv
@@ -153,6 +153,38 @@ RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
     && [ -x /opt/Orca/orca-ide ] && [ -x /usr/bin/orca-ide ] \
     && [ "$(dpkg-query -W -f='${Version}' orca-ide)" = "${ORCA_VERSION}" ]
 
+# ── Coding agents: Claude Code, Codex CLI, Antigravity CLI (agy) ───
+# Deliberately not pinned: every image build installs the latest release of
+# each. A cached layer would defeat that, since its text never changes, so CI
+# passes a new AGENTS_REFRESH on every run (.github/workflows/build.yml), which
+# reruns this layer and the cheap ones below it. Keep slow layers above. For a
+# local build: --build-arg AGENTS_REFRESH=$(date +%s).
+#
+# All three run on a subscription login. Sign in once over SSH:
+#   claude, then /login
+#   codex login --device-auth   (first allow device code login in ChatGPT's
+#                               security settings)
+#   agy login --no-browser      prints a URL, then takes the code it gives you
+# The logins live in ~/.claude, ~/.codex and ~/.gemini, on the persistent home
+# mount, so nothing account-specific is baked into the image.
+#
+# Codex and agy are root-owned here and don't update themselves between builds
+# (config/codex.toml, AGY_CLI_* below). The AGY_CLI_* settings are repeated in
+# config/zshenv for SSH sessions, which never see this ENV; here they cover
+# what the entrypoint starts (Orca).
+ENV AGY_CLI_FORCE_FILE_TOKEN_STORAGE=1 \
+    AGY_CLI_DISABLE_AUTO_UPDATE=true
+ARG AGENTS_REFRESH=0
+# agy's installer checks the download against its published SHA-512. It also
+# edits shell profiles in $HOME, hence the throwaway one.
+RUN echo "agents refresh: ${AGENTS_REFRESH}" \
+    && npm install -g @anthropic-ai/claude-code@latest @openai/codex@latest \
+    && mkdir /tmp/agy-home \
+    && curl -fsSL --retry 3 -o /tmp/agy-install.sh https://antigravity.google/cli/install.sh \
+    && HOME=/tmp/agy-home bash /tmp/agy-install.sh --dir /usr/local/bin \
+    && rm -rf /tmp/agy-home /tmp/agy-install.sh \
+    && claude --version && codex --version && agy --version
+
 # ── User: `dev` (UID 1000), passwordless sudo, zsh login shell ─────
 # The deny list keeps container runtimes off the passwordless path. A second
 # dockerd or containerd started by hand against the same state directory
@@ -187,6 +219,7 @@ COPY config/gitconfig       /etc/gitconfig
 COPY config/lazygit.yml     /etc/lazygit/config.yml
 COPY config/yazi-theme.toml /etc/yazi/theme.toml
 COPY config/nvim            /etc/xdg/nvim
+COPY config/codex.toml      /etc/codex/config.toml
 COPY tmux.conf              /etc/tmux.conf
 
 # ── Skeleton files merged into /home/dev on every boot via cp -an ──

@@ -1,0 +1,10 @@
+# /etc/codex/config.toml — box-wide defaults for Codex CLI. Anything set in
+# ~/.codex/config.toml wins over this file.
+
+# Keep the ChatGPT login in ~/.codex/auth.json, on the persistent home mount.
+# SSH sessions have no unlocked keyring to keep it in.
+cli_auth_credentials_store = "file"
+
+# Every image build installs the latest Codex, root-owned, so the prompt to
+# update at startup could only fail.
+check_for_update_on_startup = false
