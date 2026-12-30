@@ -350,17 +350,20 @@ fi
 # inherited TZ is. It is written to cswap's settings.json rather than passed as
 # flags so the dashboard and manual `cswap switch` see the same policy:
 #   CSWAP_THRESHOLD  switch when the active account's binding 5h/7d window
-#                    reaches this pct (default 98; 99 left too little margin
-#                    for many parallel sessions between ~60s usage polls)
-#   CSWAP_STRATEGY   consume-first (default) burns the account whose weekly
-#                    window resets soonest; best picks the most headroom
+#                    reaches this pct (default 99; many parallel sessions can
+#                    use up the last 1% between ~60s usage polls, so lower it
+#                    if they hit the limit before the switch)
+#   CSWAP_STRATEGY   weekly-first (default) stays on the active account until
+#                    the threshold, then moves to the one whose weekly window
+#                    resets soonest; consume-first makes that move below the
+#                    threshold too; best picks the most headroom
 #   CSWAP_MODEL      optional per-model weekly limits to fold in (e.g. Opus)
 #
 # Don't also enable auto-switch inside the cswap dashboard: the state lock keeps
 # two engines from corrupting anything, but they double the polling against
 # the per-account usage-endpoint budget.
-CSWAP_THRESHOLD="${CSWAP_THRESHOLD:-98}"
-CSWAP_STRATEGY="${CSWAP_STRATEGY:-consume-first}"
+CSWAP_THRESHOLD="${CSWAP_THRESHOLD:-99}"
+CSWAP_STRATEGY="${CSWAP_STRATEGY:-weekly-first}"
 case "${CSWAP_ENABLED:-1}" in
   0|false|False|FALSE|no|No|NO|off|Off|OFF) cswap_on=0 ;;
   *) cswap_on=1 ;;
