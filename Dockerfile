@@ -267,5 +267,10 @@ RUN chmod +x /usr/local/bin/entrypoint.sh /usr/local/bin/new-worktree \
     && ln -sfn orca-relay /usr/local/bin/orca-relay-browser \
     && [ -x /usr/bin/tmux ]
 
+# The name of exactly this build, for OxenBox: its workers run the same one. Not
+# the commit's tag, which a second run of the workflow gives to another build.
+ARG DEVBOX_IMAGE=
+RUN [ -z "$DEVBOX_IMAGE" ] || echo "$DEVBOX_IMAGE" > /etc/devbox-image
+
 EXPOSE 22
 ENTRYPOINT ["/usr/local/bin/entrypoint.sh"]

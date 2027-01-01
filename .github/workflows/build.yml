@@ -26,8 +26,10 @@ jobs:
           # the cache and always installs their latest releases.
           build-args: |
             AGENTS_REFRESH=${{ github.run_id }}-${{ github.run_attempt }}
+            DEVBOX_IMAGE=ghcr.io/${{ github.repository_owner }}/devbox:build-${{ github.run_id }}-${{ github.run_attempt }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
           tags: |
             ghcr.io/${{ github.repository_owner }}/devbox:latest
             ghcr.io/${{ github.repository_owner }}/devbox:${{ github.sha }}
+            ghcr.io/${{ github.repository_owner }}/devbox:build-${{ github.run_id }}-${{ github.run_attempt }}
