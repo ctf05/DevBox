@@ -41,6 +41,13 @@
 #                                host user namespace, and docker --sysctl
 #                                refuses fs.inotify.* as not namespaced.
 #                                max_user_watches is left at its default.
+#   transparent_hugepage/defrag = never   a program asking for a 2 MB huge page
+#                                gets one only if it is already free, else 4 KB
+#                                pages at once (default madvise: it waits while
+#                                the kernel rearranges RAM to build one). With
+#                                RAM full and fragmented every attempt failed,
+#                                and the lock they fought over took about 30%
+#                                of all CPU time. Huge pages stay enabled.
 #
 # None of these cap memory: every process can still use all of RAM. The
 # devbox container decides WHICH process the OOM killer picks (its own tool
@@ -68,6 +75,7 @@ set_knob /proc/sys/vm/watermark_scale_factor 100
 set_knob /proc/sys/vm/max_map_count 1048576
 set_knob /proc/sys/vm/watermark_boost_factor 0
 set_knob /proc/sys/fs/inotify/max_user_instances 512
+set_knob /sys/kernel/mm/transparent_hugepage/defrag never
 GUARD
 
 # Hook it into /boot/config/go, once, directly after the shebang so an `exit`
@@ -86,8 +94,9 @@ fi
 # Apply now, so no reboot is needed.
 bash /boot/config/devbox-memory-guard.sh
 
-# Show the result. Expect: 0x0007, 1000, 524288, 100, 1048576, 0, 512.
+# Show the result. Expect: 0x0007, 1000, 524288, 100, 1048576, 0, 512, and
+# [never] in brackets on the last line.
 echo "--- live values ---"
-cat /sys/kernel/mm/lru_gen/enabled /sys/kernel/mm/lru_gen/min_ttl_ms /proc/sys/vm/min_free_kbytes /proc/sys/vm/watermark_scale_factor /proc/sys/vm/max_map_count /proc/sys/vm/watermark_boost_factor /proc/sys/fs/inotify/max_user_instances
+cat /sys/kernel/mm/lru_gen/enabled /sys/kernel/mm/lru_gen/min_ttl_ms /proc/sys/vm/min_free_kbytes /proc/sys/vm/watermark_scale_factor /proc/sys/vm/max_map_count /proc/sys/vm/watermark_boost_factor /proc/sys/fs/inotify/max_user_instances /sys/kernel/mm/transparent_hugepage/defrag
 echo "--- /boot/config/go ---"
 cat /boot/config/go
