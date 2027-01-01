@@ -203,10 +203,17 @@ RUN userdel -r ubuntu 2>/dev/null || true \
     && cp -a /home/dev/. /etc/skel-dev/
 
 # ── SSH server hardening ───────────────────────────────────────────
+# The server's own keys come from the /etc/ssh/keys mapping (entrypoint.sh makes
+# them on first boot). Ubuntu ships the HostKey lines commented out, so they
+# must be uncommented too: otherwise sshd falls back to the keys the package
+# generated during this build, whose private halves anyone can pull with the
+# image. Those are deleted, and the grep fails the build if the lines change.
 RUN mkdir -p /var/run/sshd \
     && sed -i 's/#PasswordAuthentication yes/PasswordAuthentication no/' /etc/ssh/sshd_config \
     && sed -i 's/#PermitRootLogin .*/PermitRootLogin no/' /etc/ssh/sshd_config \
-    && sed -i 's|HostKey /etc/ssh/|HostKey /etc/ssh/keys/|g' /etc/ssh/sshd_config
+    && sed -i -E 's@^#?HostKey /etc/ssh/(ssh_host_(rsa|ed25519)_key)$@HostKey /etc/ssh/keys/\1@' /etc/ssh/sshd_config \
+    && [ "$(grep -c '^HostKey /etc/ssh/keys/' /etc/ssh/sshd_config)" = 2 ] \
+    && rm -f /etc/ssh/ssh_host_*
 
 # ── System-wide config files (volatile; last for max cache reuse) ──
 # Each tool's config search path is set in /etc/zsh/zshenv so updates
